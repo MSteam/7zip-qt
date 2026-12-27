@@ -21,6 +21,7 @@
 #include <QtCore/QFileSystemWatcher>  // G.4e : Auto Refresh (FS dir-change watcher)
 #include <QtCore/QByteArray>      // G.4a : QHeaderView::saveState() blob
 #include <QtCore/QMimeData>
+#include <QtCore/QScopedValueRollback>
 #include <QtCore/QItemSelection>
 #include <QtCore/QItemSelectionModel>
 #include <QtGui/QKeyEvent>
@@ -1444,6 +1445,13 @@ void QtPanel::startRightButtonDrag()
 
 QMimeData *QtPanel::extractSelectionToTempMime()
 {
+  // The extraction worker runs a nested GUI event loop. Mouse moves can
+  // start another drag before the first one has built its MIME data.
+  static bool preparingDrag = false;
+  if (preparingDrag)
+    return nullptr;
+  QScopedValueRollback<bool> guard(preparingDrag, true);
+
   // B.5c drag-OUT = extract-to-temp + a text/uri-list of the extracted entries.
   // The extract-to-temp body lives once in extractSelectionToTempPaths() (B.7a
   // factored it out so Open/View/Edit of an archive item can reuse it).
